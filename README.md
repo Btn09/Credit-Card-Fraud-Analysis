@@ -1,83 +1,85 @@
-# Kredi Kartı Fraud Tespiti
+# Credit Card Fraud Detection
 
-Avrupalı kart sahiplerinin iki günlük 284.807 işleminde (492'si fraud, %0,17) sahtekarlık tespiti.
-Proje "Veri Bilimi için İstatistik" dersi için lojistik regresyon ve istatistiksel testlerle başladı,
-sonra şu adımlarla genişletildi:
+**English** | [Türkçe](README.tr.md)
 
-- Zamana göre eğitim / doğrulama / test bölmesi (rastgele bölme yerine)
-- 5 model karşılaştırması: Lojistik Regresyon, Random Forest, XGBoost, XGBoost + SMOTE, LightGBM
-- Doğruluk yerine PR-AUC ile değerlendirme, bootstrap ile %95 güven aralıkları
-- Karar eşiğini maliyete göre seçme (kaçan fraud tutarı + inceleme maliyeti)
-- SHAP ile model kararlarının açıklanması
-- FastAPI servisi (her tahminle birlikte en etkili 3 özellik), testler ve Dockerfile
+Fraud detection on 284,807 transactions made by European cardholders over two days (492 frauds, 0.17%).
+The project started as a logistic regression and statistical testing assignment for the "Statistics for Data Science"
+course, and was later extended with:
 
-## Sonuçlar
+- A time-based train / validation / test split (instead of a random split)
+- A comparison of 5 models: Logistic Regression, Random Forest, XGBoost, XGBoost + SMOTE, LightGBM
+- Evaluation with PR-AUC instead of accuracy, with 95% bootstrap confidence intervals
+- A cost-based decision threshold (missed fraud amount + review cost)
+- SHAP explanations of model decisions
+- A FastAPI service (returning the 3 most influential features with every prediction), tests and a Dockerfile
 
-### Model karşılaştırması
+## Results
 
-İlk %60 işlem eğitim, sonraki %20 doğrulama, son %20 test. Model seçimi ve eşik doğrulama setinde yapıldı,
-test seti yalnızca en sonda kullanıldı.
+### Model comparison
 
-| Model | Doğrulama PR-AUC | Test PR-AUC | Eğitim süresi |
+The first 60% of transactions are used for training, the next 20% for validation and the last 20% for testing. Model
+and threshold selection were done on the validation set; the test set was used only at the very end.
+
+| Model | Validation PR-AUC | Test PR-AUC | Training time |
 | --- | --- | --- | --- |
-| **XGBoost** (seçilen) | **0,784** | 0,792 | 2 sn |
-| Random Forest | 0,762 | 0,822 | 14 sn |
-| Lojistik Regresyon | 0,757 | 0,748 | 0,3 sn |
-| XGBoost + SMOTE | 0,748 | 0,783 | 2 sn |
-| LightGBM | 0,742 | 0,710 | 1 sn |
+| **XGBoost** (selected) | **0.784** | 0.792 | 2 s |
+| Random Forest | 0.762 | 0.822 | 14 s |
+| Logistic Regression | 0.757 | 0.748 | 0.3 s |
+| XGBoost + SMOTE | 0.748 | 0.783 | 2 s |
+| LightGBM | 0.742 | 0.710 | 1 s |
 
-Random Forest testte daha yüksek çıktı ama seçimi test sonucuna bakarak değiştirmedim; doğrulama setinde XGBoost öndeydi.
-Test setinde 75 fraud olduğu için bu farklar güven aralıklarının içinde kalıyor.
-SMOTE, sınıf ağırlığı kullanmaya göre bir şey kazandırmadı.
+Random Forest scored higher on the test set, but I did not change the selection after looking at test results; XGBoost
+was ahead on the validation set. With only 75 frauds in the test set, these differences are within the confidence intervals.
+SMOTE did not add anything over class weighting.
 
-### Seçilen model (XGBoost, eşik 0,94, test seti)
+### Selected model (XGBoost, threshold 0.94, test set)
 
-| Ölçüt | Değer | %95 güven aralığı |
+| Metric | Value | 95% confidence interval |
 | --- | --- | --- |
-| PR-AUC | 0,792 | 0,695 – 0,871 |
-| ROC-AUC | 0,977 | |
-| Kesinlik | 0,903 | |
-| Duyarlılık | 0,747 | 0,645 – 0,840 |
-| F1 | 0,818 | |
+| PR-AUC | 0.792 | 0.695 – 0.871 |
+| ROC-AUC | 0.977 | |
+| Precision | 0.903 | |
+| Recall | 0.747 | 0.645 – 0.840 |
+| F1 | 0.818 | |
 
-![Kesinlik-duyarlılık eğrileri](reports/figures/pr_egrileri.png)
+![Precision-recall curves](reports/figures/pr_egrileri.png)
 
-### Para olarak
+### In money
 
-Test dönemindeki (son yaklaşık 8 saat) 56.962 işlemde 75 fraud var, toplam tutarları 7.729 €.
-Şüpheli bulunan her işlemin bir analist tarafından incelendiğini ve bunun işlem başına 5 € tuttuğunu varsaydım.
+The test period (roughly the last 8 hours) has 56,962 transactions with 75 frauds totaling €7,729.
+I assumed every flagged transaction is reviewed by an analyst at a cost of €5 per transaction.
 
-- Model 62 işlemi işaretledi, bunların 56'sı gerçekten fraud.
-- Yakalanan fraud tutarı 4.095 €, inceleme maliyeti 310 €.
-- Hiç model kullanmamaya göre net kazanç **3.785 €**, yani fraud kaybının yaklaşık yarısı.
+- The model flagged 62 transactions, 56 of which are actual frauds.
+- Caught fraud amount is €4,095, review cost is €310.
+- Net gain compared to using no model is **€3,785**, about half of the fraud loss.
 
-Eşik, doğrulama setinde toplam maliyeti en düşük yapan değer olarak seçildi:
+The threshold is the value that minimizes total cost on the validation set:
 
-![Eşiğe göre maliyet](reports/figures/esik_maliyet.png)
+![Cost by threshold](reports/figures/esik_maliyet.png)
 
-İnceleme maliyeti değişince eşik de değişiyor (doğrulamada seçilip testte ölçüldü):
+The threshold changes with the review cost (selected on validation, measured on test):
 
-| İnceleme maliyeti | Eşik | Test duyarlılığı | İşaretlenen işlem | Net kazanç |
+| Review cost | Threshold | Test recall | Flagged transactions | Net gain |
 | --- | --- | --- | --- | --- |
-| 1 € | 0,01 | 0,84 | 395 | 4.973 € |
-| 5 € | 0,94 | 0,75 | 62 | 3.785 € |
-| 10 € | 0,94 | 0,75 | 62 | 3.475 € |
-| 25 € | 0,94 | 0,75 | 62 | 2.545 € |
+| €1 | 0.01 | 0.84 | 395 | €4,973 |
+| €5 | 0.94 | 0.75 | 62 | €3,785 |
+| €10 | 0.94 | 0.75 | 62 | €3,475 |
+| €25 | 0.94 | 0.75 | 62 | €2,545 |
 
-### İlk sürümle karşılaştırma
+### Comparison with the first version
 
-Ders projesindeki lojistik regresyon %97,5 doğruluk alıyordu, ama bu veri setinde her işleme "normal" demek bile %99,8 doğruluk veriyor.
-O model 1.530 işlemi işaretleyip 90 fraud yakalıyordu, yani alarmların %94'ü yanlıştı.
-Bu yüzden yeni sürümde doğruluğa bakmıyorum, PR-AUC ve maliyet üzerinden değerlendiriyorum.
+The logistic regression in the course project reached 97.5% accuracy, but on this dataset labeling every transaction
+as "normal" already gives 99.8% accuracy. That model flagged 1,530 transactions and caught 90 frauds, so 94% of its alarms
+were false. That is why the new version ignores accuracy and is evaluated on PR-AUC and cost.
 
-### Model neye bakıyor? (SHAP)
+### What does the model look at? (SHAP)
 
-![SHAP özet](reports/figures/shap_ozet.png)
+![SHAP summary](reports/figures/shap_ozet.png)
 
-En etkili özellikler V4, V14, V12, V10 ve V11. V14, V12 ve V10'un düşük, V4'ün yüksek değerleri fraud olasılığını artırıyor.
-Tek bir işlem için açıklama:
+The most influential features are V4, V14, V12, V10 and V11. Low values of V14, V12 and V10 and high values of V4 increase
+the fraud probability. Explanation for a single transaction:
 
-![Tek işlem açıklaması](reports/figures/shap_tek_islem.png)
+![Single transaction explanation](reports/figures/shap_tek_islem.png)
 
 ## API
 
@@ -85,15 +87,15 @@ Tek bir işlem için açıklama:
 uvicorn api.app:app --reload
 ```
 
-`http://127.0.0.1:8000/docs` adresinde tüm uç noktalar denenebilir.
+All endpoints can be tried at `http://127.0.0.1:8000/docs`.
 
-| Uç nokta | Açıklama |
+| Endpoint | Description |
 | --- | --- |
-| `GET /saglik` | Servis durumu, model adı ve eşik |
-| `POST /tahmin` | Tek işlem |
-| `POST /toplu-tahmin` | İşlem listesi |
+| `GET /saglik` | Service status, model name and threshold |
+| `POST /tahmin` | Single transaction |
+| `POST /toplu-tahmin` | List of transactions |
 
-Girdi, veri setindeki ham sütunlar: `Time`, `Amount`, `V1`…`V28`. Örnek cevap:
+The input is the raw columns of the dataset: `Time`, `Amount`, `V1`…`V28`. Example response:
 
 ```json
 {
@@ -108,14 +110,16 @@ Girdi, veri setindeki ham sütunlar: `Time`, `Amount`, `V1`…`V28`. Örnek ceva
 }
 ```
 
-Docker ile:
+(`olasilik`: fraud probability, `supheli`: flagged, `esik`: threshold, `nedenler`: top features and their SHAP impact.)
+
+With Docker:
 
 ```bash
 docker build -t fraud-api .
 docker run -p 8000:8000 fraud-api
 ```
 
-## Çalıştırma
+## Running
 
 ```bash
 python -m venv .venv
@@ -123,43 +127,43 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-[Kaggle'dan](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) `creditcard.csv` dosyasını indirip `data/` klasörüne koyun.
+Download `creditcard.csv` from [Kaggle](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud) and put it in `data/`.
 
 ```bash
-python -m src.egit      # modelleri eğitir, models/ ve reports/ altına yazar
-python -m src.acikla    # SHAP grafikleri
-pytest                  # API testleri
+python -m src.egit      # trains the models, writes to models/ and reports/
+python -m src.acikla    # SHAP figures
+pytest                  # API tests
 ```
 
-## Klasör yapısı
+## Project structure
 
 ```
 src/
-  veri.py          veri okuma, özellikler, zamana göre bölme
-  modeller.py      karşılaştırılan modeller
-  degerlendir.py   metrikler, maliyet, eşik seçimi, bootstrap
-  egit.py          eğitim ve karşılaştırma
+  veri.py          data loading, features, time-based split
+  modeller.py      compared models
+  degerlendir.py   metrics, cost, threshold selection, bootstrap
+  egit.py          training and comparison
   acikla.py        SHAP
-api/app.py         FastAPI servisi
-tests/             API testleri
-models/            eğitilmiş model ve eşik
-reports/           sonuçlar ve grafikler, ders raporu
-notebooks/         ders projesindeki istatistiksel analiz
+api/app.py         FastAPI service
+tests/             API tests
+models/            trained model and threshold
+reports/           results and figures, course report
+notebooks/         statistical analysis from the course project
 ```
 
-## Sınırlamalar
+## Limitations
 
-- V1–V28 sütunları gizlilik nedeniyle PCA'dan geçirilmiş, ne anlama geldikleri bilinmiyor. SHAP açıklamaları bu yüzden
-  "V14 düşük" seviyesinde kalıyor; gerçek bir sistemde anlamlı özelliklerle çok daha kullanışlı olur.
-- Veri yalnızca iki gün, test setinde 75 fraud var. Sonuçların güven aralıkları geniş.
-- Maliyet eğrisi 0,3 ile 0,94 arasında neredeyse düz, seçilen eşik bu düzlüğün sonunda. Daha uzun bir dönemle
-  eşiğin tekrar kontrol edilmesi gerekir.
+- Columns V1–V28 were transformed with PCA for privacy, so their meaning is unknown. SHAP explanations therefore stay at
+  the level of "V14 is low"; in a real system they would be far more useful with meaningful features.
+- The data covers only two days and the test set has 75 frauds, so the confidence intervals are wide.
+- The cost curve is almost flat between 0.3 and 0.94, and the selected threshold is at the end of that flat region. The
+  threshold should be checked again on a longer period.
 
-## İstatistiksel analiz (ders projesi)
+## Statistical analysis (course project)
 
-`notebooks/01_istatistiksel_analiz.ipynb` ve `reports/istatistik_raporu.pdf`: lojistik regresyon, doğruluk için
-binom dağılımıyla güven aralığı, hipotez testi ve merkezi limit teoremi gösterimi.
+`notebooks/01_istatistiksel_analiz.ipynb` and `reports/istatistik_raporu.pdf` (in Turkish): logistic regression, a
+confidence interval for accuracy using the binomial distribution, hypothesis testing and a central limit theorem demonstration.
 
-## Yazar
+## Author
 
-Batın Dikilitaş, Kocaeli Üniversitesi Yapay Zeka ve Makine Öğrenmesi
+Batın Dikilitaş, Kocaeli University, Artificial Intelligence and Machine Learning
