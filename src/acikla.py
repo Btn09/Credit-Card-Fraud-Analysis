@@ -14,6 +14,9 @@ from .modeller import agac_modeli
 from .veri import ozellik_cikar, veri_oku, zamana_gore_bol
 
 
+OZELLIK_EN = {"log_tutar": "log_amount", "saat_sin": "hour_sin", "saat_cos": "hour_cos"}
+
+
 def main():
     model = joblib.load(MODEL_KLASORU / "model.joblib")
     bilgi = json.loads((MODEL_KLASORU / "model_bilgisi.json").read_text(encoding="utf-8"))
@@ -30,17 +33,18 @@ def main():
                             rng.choice(np.flatnonzero(y_t == 0), 3000, replace=False)])
     X_ornek = X_t.iloc[secim]
     degerler = aciklayici(X_ornek)
+    degerler.feature_names = [OZELLIK_EN.get(a, a) for a in X_ornek.columns]
 
     plt.figure()
     shap.plots.beeswarm(degerler, max_display=12, show=False)
-    plt.title("Hangi özellik kararı ne yönde etkiliyor?")
+    plt.title("Which feature pushes the decision in which direction?")
     plt.tight_layout()
     plt.savefig(GRAFIK_KLASORU / "shap_ozet.png", dpi=150, bbox_inches="tight")
     plt.close()
 
     plt.figure()
     shap.plots.bar(degerler, max_display=12, show=False)
-    plt.title("Ortalama etki büyüklüğü")
+    plt.title("Mean impact size")
     plt.tight_layout()
     plt.savefig(GRAFIK_KLASORU / "shap_onem.png", dpi=150, bbox_inches="tight")
     plt.close()
@@ -49,9 +53,10 @@ def main():
     yakalanan = np.flatnonzero((y_t == 1) & (p_t >= bilgi["esik"]))
     i = yakalanan[np.argmax(p_t[yakalanan])]
     tek = aciklayici(X_t.iloc[[i]])
+    tek.feature_names = [OZELLIK_EN.get(a, a) for a in X_t.columns]
     plt.figure()
     shap.plots.waterfall(tek[0], max_display=10, show=False)
-    plt.title(f"Örnek işlem: fraud olasılığı %{p_t[i] * 100:.1f}, tutar {test['Amount'].iloc[i]:.2f} €")
+    plt.title(f"Example transaction: fraud probability {p_t[i] * 100:.1f}%, amount €{test['Amount'].iloc[i]:.2f}")
     plt.tight_layout()
     plt.savefig(GRAFIK_KLASORU / "shap_tek_islem.png", dpi=150, bbox_inches="tight")
     plt.close()

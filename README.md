@@ -115,8 +115,8 @@ The input is the raw columns of the dataset: `Time`, `Amount`, `V1`…`V28`. Exa
 With Docker:
 
 ```bash
-docker build -t fraud-api .
-docker run -p 8000:8000 fraud-api
+docker build -t credit-card-fraud .
+docker run -p 8000:8000 credit-card-fraud
 ```
 
 ## Running

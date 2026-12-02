@@ -114,16 +114,19 @@ def main():
     grafikler(y_t, olasiliklar, secilen, p_t, esik, esikler, maliyetler)
 
 
+MODEL_EN = {"Lojistik Regresyon": "Logistic Regression"}
+
+
 def grafikler(y_t, olasiliklar, secilen, p_t, esik, esikler, maliyetler):
     plt.figure(figsize=(7, 5))
     for ad, (_, p) in olasiliklar.items():
         kes, duy, _ = precision_recall_curve(y_t, p)
         plt.plot(duy, kes, lw=2.2 if ad == secilen else 1.2,
-                 label=f"{ad} (AP={average_precision_score(y_t, p):.3f})")
-    plt.axhline(y_t.mean(), color="gray", ls="--", lw=1, label="Rastgele tahmin")
-    plt.xlabel("Duyarlılık (yakalanan fraud oranı)")
-    plt.ylabel("Kesinlik")
-    plt.title("Test seti: Kesinlik-Duyarlılık eğrileri")
+                 label=f"{MODEL_EN.get(ad, ad)} (AP={average_precision_score(y_t, p):.3f})")
+    plt.axhline(y_t.mean(), color="gray", ls="--", lw=1, label="Random guess")
+    plt.xlabel("Recall (share of fraud caught)")
+    plt.ylabel("Precision")
+    plt.title("Test set: precision-recall curves")
     plt.legend(fontsize=8)
     plt.tight_layout()
     plt.savefig(GRAFIK_KLASORU / "pr_egrileri.png", dpi=150)
@@ -131,10 +134,10 @@ def grafikler(y_t, olasiliklar, secilen, p_t, esik, esikler, maliyetler):
 
     plt.figure(figsize=(7, 4))
     plt.plot(esikler, maliyetler, color="k")
-    plt.axvline(esik, color="tab:red", ls="--", label=f"seçilen eşik = {esik}")
-    plt.xlabel("Karar eşiği")
-    plt.ylabel("Toplam maliyet (€)")
-    plt.title("Doğrulama seti: eşiğe göre maliyet\n(kaçan fraud tutarı + işaretlenen işlem × 5 €)")
+    plt.axvline(esik, color="tab:red", ls="--", label=f"selected threshold = {esik}")
+    plt.xlabel("Decision threshold")
+    plt.ylabel("Total cost (€)")
+    plt.title("Validation set: cost by threshold\n(missed fraud amount + flagged transactions × €5)")
     plt.legend()
     plt.tight_layout()
     plt.savefig(GRAFIK_KLASORU / "esik_maliyet.png", dpi=150)
@@ -144,9 +147,9 @@ def grafikler(y_t, olasiliklar, secilen, p_t, esik, esikler, maliyetler):
     ConfusionMatrixDisplay.from_predictions(
         y_t, (p_t >= esik).astype(int), display_labels=["Normal", "Fraud"],
         cmap="Blues", colorbar=False, ax=ax)
-    ax.set_title(f"{secilen}, eşik {esik} (test)")
-    ax.set_xlabel("Tahmin")
-    ax.set_ylabel("Gerçek")
+    ax.set_title(f"{MODEL_EN.get(secilen, secilen)}, threshold {esik} (test)")
+    ax.set_xlabel("Predicted")
+    ax.set_ylabel("Actual")
     plt.tight_layout()
     plt.savefig(GRAFIK_KLASORU / "karisiklik_matrisi.png", dpi=150)
     plt.close()

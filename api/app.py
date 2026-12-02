@@ -52,7 +52,7 @@ async def lifespan(app):
     durum.clear()
 
 
-app = FastAPI(title="Kredi Kartı Fraud Tespiti", lifespan=lifespan)
+app = FastAPI(title="Credit Card Fraud Detection", lifespan=lifespan)
 
 
 def degerlendir(islemler):
